@@ -1,0 +1,1 @@
+{"name": "Life Board · ตารางชีวิต", "short_name": "Life Board", "start_url": ".", "display": "standalone", "background_color": "#EFEAF8", "theme_color": "#EFEAF8", "icons": [{"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}, {"src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png"}]}
