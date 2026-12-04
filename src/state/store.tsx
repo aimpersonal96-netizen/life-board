@@ -3,6 +3,7 @@ import type { AppData, AreaId, Goal, LifeEvent, Task, TaskStatus, ViewId } from 
 import { buildSample } from '../data/mockData';
 import { storage } from '../lib/storage';
 import { openCloud, type Cloud } from '../lib/cloud';
+import { supabase } from '../lib/supabase';
 
 type Action =
   | { type: 'addEvent'; e: LifeEvent }
@@ -112,6 +113,10 @@ interface Ctx {
   setThemePref: (t: ThemePref) => void;
   theme: 'light' | 'dark';
   syncStatus: SyncStatus;
+  /** อีเมลที่ล็อกอินอยู่ (null = ยังไม่ได้ล็อกอิน, undefined = กำลังตรวจสอบ) */
+  authEmail: string | null | undefined;
+  signIn: (email: string, password: string) => Promise<string | null>;
+  signOut: () => Promise<void>;
   bgMode: BgMode;
   setBgMode: (m: BgMode) => void;
   bgPhoto: string | null;
@@ -199,6 +204,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // ---- ซิงก์ข้อมูลข้ามเครื่อง (คลาวด์ส่วนตัว) ----
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('connecting');
+  const [auth, setAuth] = useState<{ id: string; email: string } | null | undefined>(undefined);
   const cloudRef = useRef<Cloud | null>(null);
   const firstRun = useRef(true);
   const fromRemote = useRef(false);
@@ -239,15 +245,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [data, upload]);
 
   useEffect(() => {
+    const toAuth = (u?: { id: string; email?: string } | null) => (u ? { id: u.id, email: u.email ?? '' } : null);
+    supabase.auth.getSession().then(({ data: s }) => setAuth(toAuth(s.session?.user)));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+      setAuth((prev) => {
+        const next = toAuth(session?.user);
+        return prev?.id === next?.id ? prev : next;
+      });
+    });
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  const signIn = useCallback(async (email: string, password: string) => {
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    return error ? error.message : null;
+  }, []);
+  const signOut = useCallback(async () => {
+    await supabase.auth.signOut();
+  }, []);
+
+  const authId = auth === undefined ? undefined : auth?.id ?? null;
+  useEffect(() => {
     let off = () => {};
     let alive = true;
+    if (authId === undefined) {
+      setSyncStatus('connecting');
+      return;
+    }
+    if (authId === null) {
+      cloudRef.current = null;
+      setSyncStatus('off');
+      return;
+    }
     (async () => {
-      const cloud = await openCloud();
-      if (!alive) return;
-      if (!cloud) {
-        setSyncStatus('off');
-        return;
-      }
+      const cloud = openCloud(authId);
+      setSyncStatus('connecting');
       try {
         const remote = await cloud.load();
         if (!alive) return;
@@ -279,9 +311,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })();
     return () => {
       alive = false;
+      cloudRef.current = null;
       off();
     };
-  }, [upload]);
+  }, [upload, authId]);
 
   const toast = useCallback((text: string) => {
     const id = ++toastId.current;
@@ -301,9 +334,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       taskDraft, openTask: (d = {}) => setTaskDraft(d), closeTask: () => setTaskDraft(null),
       goalDraft, openGoal: (d = {}) => setGoalDraft(d), closeGoal: () => setGoalDraft(null),
       settingsOpen, setSettingsOpen, paletteOpen, setPaletteOpen, resetSample,
-      themePref, setThemePref, theme, syncStatus, bgMode, setBgMode, bgPhoto, setBgPhoto,
+      themePref, setThemePref, theme, syncStatus, authEmail: auth === undefined ? undefined : auth?.email ?? null, signIn, signOut, bgMode, setBgMode, bgPhoto, setBgPhoto,
     }),
-    [data, view, date, areaFilter, toast, toasts, eventDraft, taskDraft, goalDraft, settingsOpen, paletteOpen, resetSample, themePref, theme, syncStatus, bgMode, setBgMode, bgPhoto, setBgPhoto],
+    [data, view, date, areaFilter, toast, toasts, eventDraft, taskDraft, goalDraft, settingsOpen, paletteOpen, resetSample, themePref, theme, syncStatus, auth, signIn, signOut, bgMode, setBgMode, bgPhoto, setBgPhoto],
   );
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;

@@ -260,7 +260,18 @@ export function GoalModal() {
 
 /* ================= Settings / Backup ================= */
 export function SettingsModal() {
-  const { settingsOpen, setSettingsOpen, data, dispatch, toast, resetSample, themePref, setThemePref, syncStatus, bgMode, setBgMode, bgPhoto, setBgPhoto } = useApp();
+  const { settingsOpen, setSettingsOpen, data, dispatch, toast, resetSample, themePref, setThemePref, syncStatus, authEmail, signIn, signOut, bgMode, setBgMode, bgPhoto, setBgPhoto } = useApp();
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPw, setLoginPw] = useState('');
+  const [loginBusy, setLoginBusy] = useState(false);
+  const doLogin = async () => {
+    if (!loginEmail.trim() || !loginPw) return toast('กรอกอีเมลและรหัสผ่าน');
+    setLoginBusy(true);
+    const err = await signIn(loginEmail, loginPw);
+    setLoginBusy(false);
+    if (err) toast(/invalid/i.test(err) ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' : 'เข้าสู่ระบบไม่สำเร็จ');
+    else { setLoginPw(''); toast('เข้าสู่ระบบแล้ว'); }
+  };
   const photoRef = useRef<HTMLInputElement>(null);
   const shortcuts = useShortcuts();
   const setShortcuts = (list: typeof shortcuts) => dispatch({ type: 'settings', s: { shortcuts: list } });
@@ -347,10 +358,23 @@ export function SettingsModal() {
             {{ synced: 'ซิงก์ข้อมูลแล้ว', saving: 'กำลังบันทึกขึ้นคลาวด์…', connecting: 'กำลังเชื่อมต่อ…', error: 'ซิงก์ไม่สำเร็จ', off: 'เก็บเฉพาะในเครื่องนี้' }[syncStatus]}
           </div>
           <div className="text-[11px] text-muted">
-            {syncStatus === 'off' ? 'เปิดผ่าน claude.ai และล็อกอินอยู่ ข้อมูลจึงจะซิงก์ข้ามเครื่อง' : 'ข้อมูลตารางเก็บในที่เก็บส่วนตัวของคุณบน claude.ai (รูปพื้นหลังและธีมอยู่เฉพาะเครื่อง)'}
+            {authEmail ? `ล็อกอินอยู่ · ${authEmail} (รูปพื้นหลังและธีมอยู่เฉพาะเครื่อง)` : 'เข้าสู่ระบบด้านล่างเพื่อซิงก์ข้ามเครื่อง'}
           </div>
         </div>
       </div>
+      {authEmail === null && (
+        <div className="rounded-xl bg-inset px-3.5 py-3 mb-3.5 space-y-2">
+          <div className="text-sm font-semibold">เข้าสู่ระบบ</div>
+          <input type="email" autoComplete="email" value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} placeholder="อีเมล" className={inputCls} />
+          <input type="password" autoComplete="current-password" value={loginPw} onChange={(e) => setLoginPw(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void doLogin()} placeholder="รหัสผ่าน" className={inputCls} />
+          <Button onClick={() => void doLogin()} disabled={loginBusy} className="w-full">{loginBusy ? 'กำลังเข้าสู่ระบบ…' : 'เข้าสู่ระบบ'}</Button>
+        </div>
+      )}
+      {authEmail && (
+        <div className="mb-3.5">
+          <Button variant="light" onClick={() => void signOut()}>ออกจากระบบ</Button>
+        </div>
+      )}
       <Field group label="ทางลัด (LINE / เว็บหลังบ้านใบงาน)">
         <div className="space-y-2">
           {shortcuts.map((sc) => (

@@ -1,10 +1,10 @@
 import type { AppData } from '../types';
 import { parseData } from './storage';
+import { supabase } from './supabase';
 
 /**
- * ซิงก์ข้อมูลข้ามเครื่องผ่านที่เก็บส่วนตัวของ artifact (capability `db`)
- * เก็บที่ data/users/<id>/life-board — เป็นพื้นที่ส่วนตัวของผู้ใช้เท่านั้น
- * ถ้าใช้ไม่ได้ (ไม่ได้ล็อกอิน / เปิดนอก claude.ai) จะคืน null แล้วแอปใช้ข้อมูลในเครื่องต่อ
+ * ซิงก์ข้อมูลข้ามเครื่องผ่าน Supabase (ตาราง life_board 1 แถวต่อผู้ใช้)
+ * ป้องกันด้วย Row Level Security: ผู้ใช้เห็นและแก้ได้เฉพาะแถวของตัวเอง
  */
 export interface CloudPayload {
   data: AppData;
@@ -17,46 +17,36 @@ export interface Cloud {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Any = any;
+type Row = { json?: unknown; updated_at?: unknown } | null | undefined | any;
 
-const withTimeout = <T,>(p: Promise<T>, ms: number): Promise<T | null> =>
-  Promise.race([p, new Promise<null>((r) => window.setTimeout(() => r(null), ms))]);
-
-function readSnap(s: Any): CloudPayload | null {
-  if (!s) return null;
-  const exists = typeof s.exists === 'function' ? s.exists() : s.exists;
-  if (exists === false) return null;
-  const d = typeof s.data === 'function' ? s.data() : s.data ?? s;
-  if (!d || typeof d.json !== 'string') return null;
-  const data = parseData(d.json);
-  return data ? { data, updatedAt: Number(d.updatedAt) || 0 } : null;
+function readRow(r: Row): CloudPayload | null {
+  if (!r || typeof r.json !== 'string') return null;
+  const data = parseData(r.json);
+  return data ? { data, updatedAt: Number(r.updated_at) || 0 } : null;
 }
 
-export async function openCloud(): Promise<Cloud | null> {
-  try {
-    const claude = (window as Any).claude;
-    if (!claude?.use) return null;
-    const [db, user] = (await Promise.all([withTimeout<Any>(claude.use('db'), 10000), withTimeout<Any>(claude.use('user'), 10000)])) as [Any, Any];
-    if (!db || !user) return null;
-    const id = await withTimeout<Any>(Promise.resolve(user.id()), 10000);
-    if (!id) return null;
-    const ref = db.doc(`data/users/${id}/life-board`);
-    return {
-      async load() {
-        return readSnap(await ref.get());
-      },
-      async save(data, updatedAt) {
-        await ref.set({ json: JSON.stringify(data), updatedAt });
-      },
-      subscribe(cb) {
-        const un = ref.onSnapshot((s: Any) => {
-          const p = readSnap(s);
+export function openCloud(userId: string): Cloud {
+  return {
+    async load() {
+      const { data, error } = await supabase.from('life_board').select('json, updated_at').eq('user_id', userId).maybeSingle();
+      if (error) throw error;
+      return readRow(data);
+    },
+    async save(data, updatedAt) {
+      const { error } = await supabase
+        .from('life_board')
+        .upsert({ user_id: userId, json: JSON.stringify(data), updated_at: updatedAt });
+      if (error) throw error;
+    },
+    subscribe(cb) {
+      const ch = supabase
+        .channel(`life-board-${userId}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'life_board', filter: `user_id=eq.${userId}` }, (payload) => {
+          const p = readRow(payload.new);
           if (p) cb(p);
-        });
-        return typeof un === 'function' ? un : () => {};
-      },
-    };
-  } catch {
-    return null;
-  }
+        })
+        .subscribe();
+      return () => void supabase.removeChannel(ch);
+    },
+  };
 }
