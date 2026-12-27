@@ -1,5 +1,5 @@
 export type AreaId = 'work' | 'health' | 'family' | 'money' | 'growth' | 'rest';
-export type ViewId = 'today' | 'week' | 'month' | 'year' | 'board';
+export type ViewId = 'today' | 'week' | 'month' | 'year' | 'board' | 'money' | 'habits';
 export type TaskStatus = 'todo' | 'doing' | 'review' | 'done';
 
 export interface LifeEvent {
@@ -59,6 +59,30 @@ export interface Settings {
   wake: string;
   sleep: string;
   shortcuts?: Shortcut[];
+  /** งบใช้จ่ายต่อเดือน (บาท) */
+  budget?: number;
+}
+
+export type MoneyKind = 'out' | 'in';
+
+export interface Expense {
+  id: string;
+  date: string; // YYYY-MM-DD
+  kind: MoneyKind;
+  amount: number; // บาท (บวกเสมอ)
+  category: string; // id ใน MONEY_CATS
+  note?: string;
+}
+
+export interface Habit {
+  id: string;
+  title: string;
+  emoji: string;
+  area: AreaId;
+  /** วันที่ต้องทำ 0=อา ... 6=ส (ว่าง = ทุกวัน) */
+  days?: number[];
+  /** วันที่เริ่มนิสัย (YYYY-MM-DD) ไม่นับวันก่อนหน้านี้ว่าขาด */
+  created?: string;
 }
 
 /** ข้อมูลทั้งหมดที่ถูกบันทึก (ชั้นเก็บข้อมูลเปลี่ยนเป็น Supabase ได้ภายหลัง) */
@@ -68,4 +92,7 @@ export interface AppData {
   goals: Goal[];
   done: Record<string, boolean>; // `${eventId}|${date}`
   settings: Settings;
+  expenses: Expense[];
+  habits: Habit[];
+  habitLog: Record<string, boolean>; // `${habitId}|${date}`
 }

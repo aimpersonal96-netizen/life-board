@@ -1,6 +1,6 @@
 // ข้อมูลจำลองทั้งหมดอยู่ที่ไฟล์นี้ไฟล์เดียว
 // (วันที่ทั้งหมดคำนวณจาก "วันนี้" เพื่อให้หน้าจอดูมีชีวิตเสมอ)
-import type { AppData, AreaId, LifeEvent, Milestone, Semester, Task, Goal } from '../types';
+import type { AppData, AreaId, Expense, Goal, Habit, LifeEvent, Milestone, Semester, Task } from '../types';
 import { addDays, iso } from '../lib/dates';
 
 export const AREAS: Record<AreaId, { label: string; bg: string; dot: string }> = {
@@ -123,12 +123,42 @@ export function buildSample(today: Date = new Date()): AppData {
     { id: id('g'), title: 'พาครอบครัวเที่ยวอย่างน้อย 4 ครั้ง', area: 'family', progress: 25, target: 'ภายในสิ้นปี' },
   ];
 
+  const habits: Habit[] = [
+    { id: id('h'), title: 'ดื่มน้ำ 8 แก้ว', emoji: '💧', area: 'health', created: at(-40) },
+    { id: id('h'), title: 'ออกกำลังกาย 30 นาที', emoji: '🏃', area: 'health', days: [1, 3, 5, 6], created: at(-40) },
+    { id: id('h'), title: 'อ่านหนังสือ 20 นาที', emoji: '📖', area: 'growth', created: at(-40) },
+  ];
+  const habitLog: Record<string, boolean> = {};
+  for (let k = -40; k < 0; k++) {
+    habits.forEach((h, i) => {
+      if ((k * 7 + i * 3) % 5 !== 0) habitLog[`${h.id}|${at(k)}`] = true;
+    });
+  }
+
+  const spend = (k: number, amount: number, category: string, note: string, kind: Expense['kind'] = 'out'): Expense => ({
+    id: id('x'), date: at(k), kind, amount, category, note,
+  });
+  const expenses: Expense[] = [
+    spend(-today.getDate() + 1, 28000, 'salary', 'เงินเดือน', 'in'),
+    spend(-6, 850, 'bills', 'ค่าไฟ'),
+    spend(-5, 599, 'bills', 'ค่าเน็ตบ้าน'),
+    spend(-4, 1200, 'transport', 'เติมน้ำมัน'),
+    spend(-3, 450, 'work', 'กระดาษทำสื่อการสอน'),
+    spend(-2, 380, 'shopping', 'ของใช้ในบ้าน'),
+    spend(-1, 65, 'food', 'ข้าวมันไก่'),
+    spend(-1, 55, 'food', 'กาแฟ'),
+    spend(0, 50, 'food', 'ก๋วยเตี๋ยว'),
+  ].filter((x) => x.date.slice(0, 7) === iso(today).slice(0, 7));
+
   return {
     events,
     tasks,
     goals,
     done: {},
-    settings: { name: 'คุณ', wake: '05:30', sleep: '22:30' },
+    settings: { name: 'คุณ', wake: '05:30', sleep: '22:30', budget: 15000 },
+    expenses,
+    habits,
+    habitLog,
   };
 }
 
