@@ -158,12 +158,16 @@ export function HabitsView() {
                 <div key={w} className="grid grid-rows-7 gap-[3px] flex-1">
                   {col.map((d) => {
                     const k = iso(d);
-                    const r = k > todayISO ? null : dayRate(data, k);
+                    const future = k > todayISO;
+                    const r = future ? null : dayRate(data, k);
                     return (
                       <span
                         key={k} title={`${fmtShort(d)}${r === null ? '' : ` · ${Math.round(r * 100)}%`}`}
-                        className={cn('h-[15px] rounded-[4px]', r === null && 'border border-dashed border-line', k === todayISO && 'ring-2 ring-orange/70')}
-                        style={{ background: r === null ? 'transparent' : r === 0 ? 'var(--track)' : `color-mix(in srgb, var(--a-health-dot) ${25 + r * 75}%, transparent)` }}
+                        className={cn('h-[15px] rounded-[4px]', r === null && !future && 'border border-dashed border-line', k === todayISO && 'ring-2 ring-orange/70')}
+                        style={{
+                          background: future ? 'var(--track)' : r === null ? 'transparent' : r === 0 ? 'var(--track)' : `color-mix(in srgb, var(--a-health-dot) ${25 + r * 75}%, transparent)`,
+                          opacity: future ? 0.35 : 1,
+                        }}
                       />
                     );
                   })}
