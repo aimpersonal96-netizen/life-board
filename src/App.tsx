@@ -9,6 +9,9 @@ import { WeekView } from './views/WeekView';
 import { MonthView } from './views/MonthView';
 import { YearView } from './views/YearView';
 import { BoardView } from './views/BoardView';
+import { MoneyView } from './views/MoneyView';
+import { HabitsView } from './views/HabitsView';
+import { ExpenseModal, HabitModal } from './components/TrackerModals';
 
 function Views() {
   const { view } = useApp();
@@ -26,6 +29,8 @@ function Views() {
         {view === 'month' && <MonthView />}
         {view === 'year' && <YearView />}
         {view === 'board' && <BoardView />}
+        {view === 'money' && <MoneyView />}
+        {view === 'habits' && <HabitsView />}
       </motion.div>
     </AnimatePresence>
   );
@@ -52,6 +57,8 @@ function Shell() {
       <EventModal />
       <TaskModal />
       <GoalModal />
+      <ExpenseModal />
+      <HabitModal />
       <SettingsModal />
       <CommandPalette />
       <Toasts />

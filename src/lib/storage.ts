@@ -9,12 +9,24 @@ const KEY = 'life-board-v1';
 
 const TS_KEY = 'life-board-ts';
 
+/** ตรวจโครงสร้างและเติมช่องที่ข้อมูลรุ่นเก่ายังไม่มี */
+export function normalizeData(d: unknown): AppData | null {
+  const x = d as Partial<AppData> | null;
+  if (!x || !Array.isArray(x.events) || !Array.isArray(x.tasks) || !x.settings) return null;
+  return {
+    ...(x as AppData),
+    goals: x.goals ?? [],
+    done: x.done ?? {},
+    expenses: Array.isArray(x.expenses) ? x.expenses : [],
+    habits: Array.isArray(x.habits) ? x.habits : [],
+    habitLog: x.habitLog ?? {},
+  };
+}
+
 /** แปลงข้อความ JSON เป็นข้อมูลแอป (ตรวจโครงสร้างก่อน) */
 export function parseData(raw: string): AppData | null {
   try {
-    const d = JSON.parse(raw) as AppData;
-    if (!Array.isArray(d.events) || !Array.isArray(d.tasks) || !d.settings) return null;
-    return { ...d, goals: d.goals ?? [], done: d.done ?? {} };
+    return normalizeData(JSON.parse(raw));
   } catch {
     return null;
   }
@@ -39,10 +51,7 @@ export const storage = {
   load(): AppData | null {
     try {
       const raw = localStorage.getItem(KEY);
-      if (!raw) return null;
-      const d = JSON.parse(raw) as AppData;
-      if (!Array.isArray(d.events) || !Array.isArray(d.tasks) || !d.settings) return null;
-      return { ...d, goals: d.goals ?? [], done: d.done ?? {} };
+      return raw ? parseData(raw) : null;
     } catch {
       return null;
     }

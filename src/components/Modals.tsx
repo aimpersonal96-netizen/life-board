@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CalendarDays, Columns3, Download, Plus, Search, Trash2, Upload, RotateCcw } from 'lucide-react';
-import type { AppData, AreaId, TaskStatus, ViewId } from '../types';
+import type { AreaId, TaskStatus, ViewId } from '../types';
+import { parseData } from '../lib/storage';
 import { STATUS_META } from '../data/mockData';
 import { uid, useApp } from '../state/store';
 import { iso, parse, toMin, TH_DAYS_SHORT, WEEK_ORDER, fmtShort } from '../lib/dates';
@@ -292,9 +293,9 @@ export function SettingsModal() {
   };
   const applyImport = (text: string) => {
     try {
-      const d = JSON.parse(text) as AppData;
-      if (!Array.isArray(d.events) || !Array.isArray(d.tasks) || !d.settings) throw new Error('bad');
-      dispatch({ type: 'replace', data: { ...d, goals: d.goals ?? [], done: d.done ?? {} } });
+      const d = parseData(text);
+      if (!d) throw new Error('bad');
+      dispatch({ type: 'replace', data: d });
       toast('นำเข้าข้อมูลแล้ว');
       setPaste('');
       setSettingsOpen(false);

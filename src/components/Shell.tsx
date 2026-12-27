@@ -1,7 +1,7 @@
-import { useMemo } from 'react';
-import { motion } from 'framer-motion';
+import { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Bell, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Columns3, LayoutGrid, Moon, Plus, Search, Settings, Sun, type LucideIcon,
+  Bell, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Columns3, Ellipsis, Flame, LayoutGrid, Moon, Plus, Search, Settings, Sun, Wallet, type LucideIcon,
 } from 'lucide-react';
 import type { AreaId, ViewId } from '../types';
 import { AREAS, AREA_ORDER } from '../data/mockData';
@@ -10,6 +10,7 @@ import { addDays, beYear, fmtLong, fmtShort, iso, relDay, relMonth, relWeek, rel
 import { countDone, eventsOn, minutesByArea } from '../lib/schedule';
 import logoUrl from '../assets/logo.png';
 import { AreaChip, Button, LogoTile, Mascot, Ring, cn } from './ui';
+import { entryDate } from '../lib/money';
 
 export const VIEWS: { id: ViewId; label: string; Icon: LucideIcon }[] = [
   { id: 'today', label: 'วันนี้', Icon: Sun },
@@ -17,7 +18,12 @@ export const VIEWS: { id: ViewId; label: string; Icon: LucideIcon }[] = [
   { id: 'month', label: 'เดือน', Icon: CalendarDays },
   { id: 'year', label: 'ปี', Icon: LayoutGrid },
   { id: 'board', label: 'Board', Icon: Columns3 },
+  { id: 'money', label: 'รายจ่าย', Icon: Wallet },
+  { id: 'habits', label: 'นิสัย', Icon: Flame },
 ];
+
+type Unit = 'day' | 'week' | 'month' | 'year' | null;
+const UNIT: Record<ViewId, Unit> = { today: 'day', week: 'week', month: 'month', year: 'year', board: null, money: 'month', habits: 'week' };
 
 /* ================= Theme toggle ================= */
 export function ThemeButton({ className }: { className?: string }) {
@@ -157,33 +163,41 @@ export function Sidebar() {
 
 /* ================= Header ================= */
 export function Header() {
-  const { data, view, setView, date, setDate, openEvent, openTask, setSettingsOpen, setPaletteOpen, areaFilter, setAreaFilter, toast } = useApp();
-  const todayISO = iso(new Date());
+  const { data, view, setView, date, setDate, openEvent, openTask, openExpense, openHabit, setPaletteOpen, areaFilter, setAreaFilter, toast } = useApp();
+  const unit = UNIT[view];
 
   const title = (() => {
-    if (view === 'today') return fmtLong(date);
-    if (view === 'week') {
+    if (unit === 'day') return fmtLong(date);
+    if (unit === 'week') {
       const s = startOfWeek(date);
       return `${fmtShort(s)} – ${fmtShort(addDays(s, 6))} ${beYear(addDays(s, 6).getFullYear())}`;
     }
-    if (view === 'month') return `${TH_MONTHS_FULL[date.getMonth()]} ${beYear(date.getFullYear())}`;
-    if (view === 'year') return `ปี ${beYear(date.getFullYear())}`;
+    if (unit === 'month') return `${TH_MONTHS_FULL[date.getMonth()]} ${beYear(date.getFullYear())}`;
+    if (unit === 'year') return `ปี ${beYear(date.getFullYear())}`;
     return 'งานทั้งหมดของฉัน';
   })();
-  const crumb = { today: 'รายวัน', week: 'รายสัปดาห์', month: 'รายเดือน', year: 'รายปี', board: 'Board' }[view];
-  const rel = view === 'today' ? relDay(date) : view === 'week' ? relWeek(date) : view === 'month' ? relMonth(date) : view === 'year' ? relYear(date) : null;
+  const crumb = { today: 'รายวัน', week: 'รายสัปดาห์', month: 'รายเดือน', year: 'รายปี', board: 'Board', money: 'รายรับรายจ่าย', habits: 'ติดตามนิสัย' }[view];
+  const rel = unit === 'day' ? relDay(date) : unit === 'week' ? relWeek(date) : unit === 'month' ? relMonth(date) : unit === 'year' ? relYear(date) : null;
 
   const step = (dir: number) => {
-    if (view === 'today') setDate(addDays(date, dir));
-    else if (view === 'week') setDate(addDays(date, dir * 7));
-    else if (view === 'month') setDate(new Date(date.getFullYear(), date.getMonth() + dir, 1));
-    else if (view === 'year') setDate(new Date(date.getFullYear() + dir, 0, 1));
+    if (unit === 'day') setDate(addDays(date, dir));
+    else if (unit === 'week') setDate(addDays(date, dir * 7));
+    else if (unit === 'month') setDate(new Date(date.getFullYear(), date.getMonth() + dir, 1));
+    else if (unit === 'year') setDate(new Date(date.getFullYear() + dir, 0, 1));
   };
 
   const evs = eventsOn(data.events, iso(date), areaFilter);
   const done = countDone(data, iso(date), evs);
   const pct = evs.length ? done / evs.length : 0;
-  const showNav = view !== 'board';
+  const showNav = unit !== null;
+  const tracker = view === 'money' || view === 'habits';
+  const addLabel = view === 'board' ? 'เพิ่มงาน' : view === 'money' ? 'เพิ่มรายการ' : view === 'habits' ? 'เพิ่มนิสัย' : 'เพิ่มกิจกรรม';
+  const onAdd = () => {
+    if (view === 'board') openTask({ status: 'todo' });
+    else if (view === 'money') openExpense({ date: entryDate(date) });
+    else if (view === 'habits') openHabit({});
+    else openEvent({ date: iso(date) });
+  };
 
   return (
     <>
@@ -220,7 +234,7 @@ export function Header() {
         </div>
 
         <div className="hidden sm:flex items-center gap-3">
-          {showNav && (
+          {showNav && !tracker && (
             <Ring value={pct} size={54}>
               <div>
                 <div className="text-[13px] font-bold tabular-nums">{done}/{evs.length}</div>
@@ -232,8 +246,8 @@ export function Header() {
           <button aria-label="การแจ้งเตือน" onClick={() => toast(done === evs.length && evs.length ? 'วันนี้ทำครบทุกอย่างแล้ว เยี่ยมมาก' : `วันนี้ยังเหลืออีก ${evs.length - done} กิจกรรม`)} className="size-10 grid place-items-center rounded-full bg-surface shadow-sm hover:bg-lav cursor-pointer transition">
             <Bell size={17} />
           </button>
-          <Button onClick={() => (view === 'board' ? openTask({ status: 'todo' }) : openEvent({ date: iso(date) }))}>
-            <Plus size={16} /> {view === 'board' ? 'เพิ่มงาน' : 'เพิ่มกิจกรรม'}
+          <Button onClick={onAdd}>
+            <Plus size={16} /> {addLabel}
           </Button>
         </div>
       </div>
@@ -244,11 +258,11 @@ export function Header() {
           <div className="flex items-center gap-1">
             <button aria-label="ก่อนหน้า" onClick={() => step(-1)} className="size-9 grid place-items-center rounded-full bg-surface shadow-sm hover:bg-lav cursor-pointer transition active:scale-90"><ChevronLeft size={17} /></button>
             <button aria-label="ถัดไป" onClick={() => step(1)} className="size-9 grid place-items-center rounded-full bg-surface shadow-sm hover:bg-lav cursor-pointer transition active:scale-90"><ChevronRight size={17} /></button>
-            <Button variant={rel?.current ? 'dark' : 'light'} className="!py-1.5 !px-3 ml-1" onClick={() => setDate(new Date())}>{(rel?.current ? '' : 'กลับ') + (view === 'week' ? 'สัปดาห์นี้' : view === 'month' ? 'เดือนนี้' : view === 'year' ? 'ปีนี้' : 'วันนี้')}</Button>
+            <Button variant={rel?.current ? 'dark' : 'light'} className="!py-1.5 !px-3 ml-1" onClick={() => setDate(new Date())}>{(rel?.current ? '' : 'กลับ') + (unit === 'week' ? 'สัปดาห์นี้' : unit === 'month' ? 'เดือนนี้' : unit === 'year' ? 'ปีนี้' : 'วันนี้')}</Button>
           </div>
         )}
         <div className="flex-1" />
-        <div className={cn('lg:hidden gap-1.5 overflow-x-auto no-scrollbar max-w-[60%]', view === 'board' ? 'hidden' : 'flex')}>
+        <div className={cn('lg:hidden gap-1.5 overflow-x-auto no-scrollbar max-w-[60%]', view === 'board' || tracker ? 'hidden' : 'flex')}>
           {AREA_ORDER.map((a) => (
             <button key={a} onClick={() => setAreaFilter(areaFilter === a ? null : a)} className={cn('shrink-0 rounded-full cursor-pointer', areaFilter && areaFilter !== a && 'opacity-40')}>
               <AreaChip area={a} small />
@@ -279,19 +293,54 @@ export function Header() {
 }
 
 /* ================= Mobile bottom nav ================= */
+const MORE_VIEWS: ViewId[] = ['year', 'board'];
+
 export function BottomNav() {
-  const { view, setView, openEvent, openTask, date, setSettingsOpen } = useApp();
+  const { view, setView, openEvent, openTask, openExpense, openHabit, date, setSettingsOpen } = useApp();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const pill = <motion.span layoutId="bn-pill" className="absolute inset-x-0.5 inset-y-0 rounded-2xl bg-orange-tint" transition={{ type: 'spring', stiffness: 500, damping: 32 }} />;
   const tab = (id: ViewId) => {
     const { label, Icon } = VIEWS.find((v) => v.id === id)!;
     return (
       <button key={id} onClick={() => setView(id)} className="relative flex-1 flex flex-col items-center gap-0.5 py-1.5 cursor-pointer">
-        {view === id && <motion.span layoutId="bn-pill" className="absolute inset-x-0.5 inset-y-0 rounded-2xl bg-orange-tint" transition={{ type: 'spring', stiffness: 500, damping: 32 }} />}
+        {view === id && pill}
         <Icon size={20} className="relative" />
         <span className={cn('relative text-[10.5px]', view === id ? 'font-bold' : 'text-muted')}>{label}</span>
       </button>
     );
   };
+  const inMore = MORE_VIEWS.includes(view);
+  const moreMeta = inMore ? VIEWS.find((v) => v.id === view)! : { label: 'เพิ่มเติม', Icon: Ellipsis };
+  const onAdd = () => {
+    if (view === 'board') openTask({ status: 'todo' });
+    else if (view === 'money') openExpense({ date: entryDate(date) });
+    else if (view === 'habits') openHabit({});
+    else openEvent({ date: iso(date) });
+  };
   return (
+    <>
+    <AnimatePresence>
+      {moreOpen && (
+        <>
+          <motion.button aria-label="ปิดเมนู" className="lg:hidden fixed inset-0 z-40 bg-[#050816]/30 cursor-default" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMoreOpen(false)} />
+          <motion.div
+            role="menu"
+            className="lg:hidden fixed right-2 z-50 bottom-[calc(76px+env(safe-area-inset-bottom))] w-52 rounded-2xl border border-line bg-pop p-1.5 shadow-2xl"
+            initial={{ opacity: 0, y: 12, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.16 }}
+          >
+            {[...MORE_VIEWS.map((id) => VIEWS.find((v) => v.id === id)!), { id: 'settings' as const, label: 'ตั้งค่าและสำรองข้อมูล', Icon: Settings }].map(({ id, label, Icon }) => (
+              <button
+                key={id} role="menuitem"
+                onClick={() => { setMoreOpen(false); if (id === 'settings') setSettingsOpen(true); else setView(id); }}
+                className={cn('w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium cursor-pointer hover:bg-track', view === id && 'bg-orange-tint font-bold')}
+              >
+                <Icon size={18} />{label}
+              </button>
+            ))}
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
     <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/90 backdrop-blur-xl border-t border-line px-1.5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-end">
       {tab('today')}
       {tab('week')}
@@ -299,8 +348,8 @@ export function BottomNav() {
       {/* ปุ่มเพิ่มตรงกลาง: โลโก้ AiM + เครื่องหมาย + */}
       <div className="w-[72px] shrink-0 flex justify-center">
         <button
-          aria-label="เพิ่มกิจกรรม"
-          onClick={() => (view === 'board' ? openTask({ status: 'todo' }) : openEvent({ date: iso(date) }))}
+          aria-label="เพิ่ม"
+          onClick={onAdd}
           className="relative -mt-7 mb-1 size-[58px] rounded-full bg-white border-[3px] border-orange grid place-items-center shadow-[0_10px_22px_-8px_rgba(255,106,0,.75)] active:scale-90 transition cursor-pointer"
         >
           <img src={logoUrl} alt="" draggable={false} className="size-8 object-contain" />
@@ -309,12 +358,14 @@ export function BottomNav() {
           </span>
         </button>
       </div>
-      {tab('year')}
-      {tab('board')}
-      <button onClick={() => setSettingsOpen(true)} className="relative flex-1 flex flex-col items-center gap-0.5 py-1.5 cursor-pointer">
-        <Settings size={20} />
-        <span className="text-[10.5px] text-muted">ตั้งค่า</span>
+      {tab('money')}
+      {tab('habits')}
+      <button aria-haspopup="menu" aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)} className="relative flex-1 flex flex-col items-center gap-0.5 py-1.5 cursor-pointer">
+        {inMore && pill}
+        <moreMeta.Icon size={20} className="relative" />
+        <span className={cn('relative text-[10.5px]', inMore ? 'font-bold' : 'text-muted')}>{moreMeta.label}</span>
       </button>
     </nav>
+    </>
   );
 }

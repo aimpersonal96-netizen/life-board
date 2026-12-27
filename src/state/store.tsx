@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
-import type { AppData, AreaId, Goal, LifeEvent, Task, TaskStatus, ViewId } from '../types';
+import type { AppData, AreaId, Expense, Goal, Habit, LifeEvent, Task, TaskStatus, ViewId } from '../types';
 import { buildSample } from '../data/mockData';
 import { storage } from '../lib/storage';
 import { openCloud, type Cloud } from '../lib/cloud';
@@ -17,6 +17,11 @@ type Action =
   | { type: 'upsertGoal'; g: Goal }
   | { type: 'deleteGoal'; id: string }
   | { type: 'settings'; s: Partial<AppData['settings']> }
+  | { type: 'upsertExpense'; x: Expense }
+  | { type: 'deleteExpense'; id: string }
+  | { type: 'upsertHabit'; h: Habit }
+  | { type: 'deleteHabit'; id: string }
+  | { type: 'toggleHabit'; key: string }
   | { type: 'replace'; data: AppData };
 
 function reducer(state: AppData, a: Action): AppData {
@@ -61,6 +66,27 @@ function reducer(state: AppData, a: Action): AppData {
       return { ...state, goals: state.goals.filter((g) => g.id !== a.id) };
     case 'settings':
       return { ...state, settings: { ...state.settings, ...a.s } };
+    case 'upsertExpense': {
+      const has = state.expenses.some((x) => x.id === a.x.id);
+      return { ...state, expenses: has ? state.expenses.map((x) => (x.id === a.x.id ? a.x : x)) : [...state.expenses, a.x] };
+    }
+    case 'deleteExpense':
+      return { ...state, expenses: state.expenses.filter((x) => x.id !== a.id) };
+    case 'upsertHabit': {
+      const has = state.habits.some((h) => h.id === a.h.id);
+      return { ...state, habits: has ? state.habits.map((h) => (h.id === a.h.id ? a.h : h)) : [...state.habits, a.h] };
+    }
+    case 'deleteHabit': {
+      const prefix = `${a.id}|`;
+      const habitLog = Object.fromEntries(Object.entries(state.habitLog).filter(([k]) => !k.startsWith(prefix)));
+      return { ...state, habits: state.habits.filter((h) => h.id !== a.id), habitLog };
+    }
+    case 'toggleHabit': {
+      const habitLog = { ...state.habitLog };
+      if (habitLog[a.key]) delete habitLog[a.key];
+      else habitLog[a.key] = true;
+      return { ...state, habitLog };
+    }
     case 'replace':
       return a.data;
     default:
@@ -104,6 +130,12 @@ interface Ctx {
   goalDraft: Partial<Goal> | null;
   openGoal: (d?: Partial<Goal>) => void;
   closeGoal: () => void;
+  expenseDraft: Partial<Expense> | null;
+  openExpense: (d?: Partial<Expense>) => void;
+  closeExpense: () => void;
+  habitDraft: Partial<Habit> | null;
+  openHabit: (d?: Partial<Habit>) => void;
+  closeHabit: () => void;
   settingsOpen: boolean;
   setSettingsOpen: (b: boolean) => void;
   paletteOpen: boolean;
@@ -137,6 +169,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [eventDraft, setEventDraft] = useState<EventDraft | null>(null);
   const [taskDraft, setTaskDraft] = useState<TaskDraft | null>(null);
   const [goalDraft, setGoalDraft] = useState<Partial<Goal> | null>(null);
+  const [expenseDraft, setExpenseDraft] = useState<Partial<Expense> | null>(null);
+  const [habitDraft, setHabitDraft] = useState<Partial<Habit> | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const toastId = useRef(0);
@@ -333,10 +367,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       eventDraft, openEvent: (d = {}) => setEventDraft(d), closeEvent: () => setEventDraft(null),
       taskDraft, openTask: (d = {}) => setTaskDraft(d), closeTask: () => setTaskDraft(null),
       goalDraft, openGoal: (d = {}) => setGoalDraft(d), closeGoal: () => setGoalDraft(null),
+      expenseDraft, openExpense: (d = {}) => setExpenseDraft(d), closeExpense: () => setExpenseDraft(null),
+      habitDraft, openHabit: (d = {}) => setHabitDraft(d), closeHabit: () => setHabitDraft(null),
       settingsOpen, setSettingsOpen, paletteOpen, setPaletteOpen, resetSample,
       themePref, setThemePref, theme, syncStatus, authEmail: auth === undefined ? undefined : auth?.email ?? null, signIn, signOut, bgMode, setBgMode, bgPhoto, setBgPhoto,
     }),
-    [data, view, date, areaFilter, toast, toasts, eventDraft, taskDraft, goalDraft, settingsOpen, paletteOpen, resetSample, themePref, theme, syncStatus, auth, signIn, signOut, bgMode, setBgMode, bgPhoto, setBgPhoto],
+    [data, view, date, areaFilter, toast, toasts, eventDraft, taskDraft, goalDraft, expenseDraft, habitDraft, settingsOpen, paletteOpen, resetSample, themePref, theme, syncStatus, auth, signIn, signOut, bgMode, setBgMode, bgPhoto, setBgPhoto],
   );
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;

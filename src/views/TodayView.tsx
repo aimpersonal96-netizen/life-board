@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowRight, Check, Clock, Moon, Sun, Sunrise, Sunset } from 'lucide-react';
+import { ArrowRight, Check, Clock, Moon, Sun, Sunrise, Sunset, Wallet } from 'lucide-react';
+import { habitsOn, isDone } from '../lib/habits';
+import { baht } from '../lib/money';
+import { HabitCheck } from './HabitsView';
 import { AREAS, AREA_ORDER } from '../data/mockData';
 import { useApp } from '../state/store';
 import { fmtDur, fromMin, iso, nowMin, toMin } from '../lib/dates';
@@ -33,6 +36,42 @@ function greeting(h: number) {
   if (h < 17) return { t: 'สวัสดีตอนบ่าย', Icon: Sun };
   if (h < 21) return { t: 'สวัสดีตอนเย็น', Icon: Sunset };
   return { t: 'ราตรีสวัสดิ์', Icon: Moon };
+}
+
+/** นิสัยและรายจ่ายของวันที่เลือก แบบย่อ */
+function DailyTrackers({ dISO }: { dISO: string }) {
+  const { data, setView } = useApp();
+  const habits = habitsOn(data.habits, dISO);
+  const spent = data.expenses.filter((x) => x.date === dISO && x.kind === 'out').reduce((s, x) => s + x.amount, 0);
+  const day = dISO === iso(new Date()) ? 'วันนี้' : 'วันนั้น';
+  return (
+    <div className="card p-4">
+      <button onClick={() => setView('money')} className="w-full flex items-center gap-3 rounded-xl bg-inset px-3 py-2.5 cursor-pointer hover:bg-track transition text-left">
+        <span className="grid place-items-center size-9 rounded-xl bg-butter"><Wallet size={17} className="text-orange" /></span>
+        <span className="flex-1 min-w-0">
+          <span className="block text-[11px] text-muted">ใช้จ่าย{day}</span>
+          <span className="block text-[15px] font-bold tabular-nums">{baht(spent)}</span>
+        </span>
+        <span className="text-[12px] font-semibold text-accent">จดรายจ่าย</span>
+      </button>
+      <div className="flex items-center justify-between mt-3.5 mb-2">
+        <div className="text-sm font-bold">นิสัย{day}</div>
+        <button onClick={() => setView('habits')} className="text-[11px] font-semibold text-accent cursor-pointer hover:underline">ดูทั้งหมด</button>
+      </div>
+      {habits.length === 0 ? (
+        <button onClick={() => setView('habits')} className="text-[13px] text-muted py-1 cursor-pointer hover:text-ink">ยังไม่มีนิสัยสำหรับ{day} · แตะเพื่อเพิ่ม</button>
+      ) : (
+        <div className="space-y-1.5">
+          {habits.map((h) => (
+            <div key={h.id} className="flex items-center gap-2.5">
+              <HabitCheck habit={h} date={dISO} size={26} />
+              <span className={cn('text-[13px] font-medium truncate', isDone(data, h, dISO) && 'line-through text-muted')}>{h.emoji} {h.title}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function TodayView() {
@@ -193,6 +232,10 @@ export function TodayView() {
               <div className="mt-2 text-lg font-bold">ไม่มีกิจกรรมที่เหลือแล้ว</div>
             )}
           </div>
+        </FadeUp>
+
+        <FadeUp i={3}>
+          <DailyTrackers dISO={dISO} />
         </FadeUp>
 
         <FadeUp i={3}>
