@@ -132,7 +132,7 @@ export function HabitsView() {
                   {unused.map((s) => (
                     <button
                       key={s.title}
-                      onClick={() => { dispatch({ type: 'upsertHabit', h: { ...s, id: uid('h') } }); toast(`เพิ่ม “${s.title}” แล้ว`); }}
+                      onClick={() => { dispatch({ type: 'upsertHabit', h: { ...s, id: uid('h'), created: todayISO } }); toast(`เพิ่ม “${s.title}” แล้ว`); }}
                       className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-line px-3 py-1.5 text-[12px] font-medium cursor-pointer hover:bg-track active:scale-95 transition"
                     >
                       <span>{s.emoji}</span>{s.title}<Plus size={12} className="text-muted" />
@@ -149,7 +149,7 @@ export function HabitsView() {
         <FadeUp i={2}>
           <div className="card p-4">
             <div className="text-sm font-bold mb-1">ความสม่ำเสมอ 15 สัปดาห์</div>
-            <div className="text-[11px] text-muted mb-3">สีเข้มขึ้นเมื่อทำครบมากขึ้นในวันนั้น</div>
+            <div className="text-[11px] text-muted mb-3">สีเข้มขึ้นเมื่อทำครบมากขึ้น · ช่องเส้นประคือวันที่ยังไม่มีนิสัยให้ทำ</div>
             <div className="flex gap-[3px]">
               <div className="grid grid-rows-7 gap-[3px] mr-1 text-[9px] text-muted">
                 {[1, 2, 3, 4, 5, 6, 0].map((d) => <span key={d} className="h-[15px] leading-[15px]">{d % 2 ? TH_DAYS_SHORT[d] : ''}</span>)}
@@ -162,8 +162,8 @@ export function HabitsView() {
                     return (
                       <span
                         key={k} title={`${fmtShort(d)}${r === null ? '' : ` · ${Math.round(r * 100)}%`}`}
-                        className={cn('h-[15px] rounded-[4px]', k === todayISO && 'ring-2 ring-orange/70')}
-                        style={{ background: r ? `color-mix(in srgb, var(--a-health-dot) ${25 + r * 75}%, transparent)` : 'var(--track)', opacity: k > todayISO ? 0.4 : 1 }}
+                        className={cn('h-[15px] rounded-[4px]', r === null && 'border border-dashed border-line', k === todayISO && 'ring-2 ring-orange/70')}
+                        style={{ background: r === null ? 'transparent' : r === 0 ? 'var(--track)' : `color-mix(in srgb, var(--a-health-dot) ${25 + r * 75}%, transparent)` }}
                       />
                     );
                   })}

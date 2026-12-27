@@ -302,7 +302,7 @@ export function BottomNav() {
   const tab = (id: ViewId) => {
     const { label, Icon } = VIEWS.find((v) => v.id === id)!;
     return (
-      <button key={id} onClick={() => setView(id)} className="relative flex-1 flex flex-col items-center gap-0.5 py-1.5 cursor-pointer">
+      <button key={id} onClick={() => { setMoreOpen(false); setView(id); }} className="relative flex-1 flex flex-col items-center gap-0.5 py-1.5 cursor-pointer">
         {view === id && pill}
         <Icon size={20} className="relative" />
         <span className={cn('relative text-[10.5px]', view === id ? 'font-bold' : 'text-muted')}>{label}</span>
@@ -312,6 +312,7 @@ export function BottomNav() {
   const inMore = MORE_VIEWS.includes(view);
   const moreMeta = inMore ? VIEWS.find((v) => v.id === view)! : { label: 'เพิ่มเติม', Icon: Ellipsis };
   const onAdd = () => {
+    setMoreOpen(false);
     if (view === 'board') openTask({ status: 'todo' });
     else if (view === 'money') openExpense({ date: entryDate(date) });
     else if (view === 'habits') openHabit({});

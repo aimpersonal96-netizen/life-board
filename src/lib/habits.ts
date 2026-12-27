@@ -12,6 +12,19 @@ export function habitsOn(habits: Habit[], date: string) {
   return habits.filter((h) => isScheduled(h, d));
 }
 
+/** วันแรกที่นับสถิติ: วันที่สร้าง หรือวันแรกที่ติ๊กย้อนหลังไว้ ถ้าเก่ากว่า */
+export function habitStart(data: AppData, h: Habit): string {
+  let start = h.created ?? iso(new Date());
+  const prefix = `${h.id}|`;
+  for (const k in data.habitLog) {
+    if (k.startsWith(prefix)) {
+      const d = k.slice(prefix.length);
+      if (d < start) start = d;
+    }
+  }
+  return start;
+}
+
 /**
  * จำนวนวันที่ทำต่อเนื่องนับย้อนจากวันที่กำหนด (ข้ามวันที่ไม่ได้ตั้งให้ทำ)
  * ถ้าวันนี้ยังไม่ได้ทำ จะเริ่มนับจากเมื่อวาน เพื่อไม่ให้สถิติหายระหว่างวัน
@@ -49,17 +62,19 @@ export function bestStreak(data: AppData, h: Habit, today = new Date()): number 
 
 /** สัดส่วนนิสัยที่ทำแล้วในวันนั้น (null = วันนั้นไม่มีนิสัยที่ต้องทำ) */
 export function dayRate(data: AppData, date: string): number | null {
-  const list = habitsOn(data.habits, date);
+  const list = habitsOn(data.habits, date).filter((h) => habitStart(data, h) <= date);
   if (!list.length) return null;
   return list.filter((h) => isDone(data, h, date)).length / list.length;
 }
 
-/** อัตราการทำสำเร็จ 30 วันล่าสุดของนิสัยหนึ่ง */
+/** อัตราการทำสำเร็จ 30 วันล่าสุดของนิสัยหนึ่ง (นับเฉพาะตั้งแต่วันเริ่มนิสัย) */
 export function rate30(data: AppData, h: Habit, today = new Date()): number {
   let due = 0;
   let done = 0;
+  const start = habitStart(data, h);
   for (let i = 0; i < 30; i++) {
     const d = addDays(today, -i);
+    if (iso(d) < start) break;
     if (!isScheduled(h, d)) continue;
     due++;
     if (isDone(data, h, iso(d))) done++;

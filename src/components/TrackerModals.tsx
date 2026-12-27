@@ -32,8 +32,9 @@ export function ExpenseModal() {
   }, [expenseDraft]);
 
   const switchKind = (k: MoneyKind) => {
+    if (k === kind) return;
     setKind(k);
-    setCategory(catTouched ? catsFor(k)[0].id : guessCategory(note, k));
+    setCategory(guessCategory(note, k));
     setCatTouched(false);
   };
   const onNote = (v: string) => {
@@ -138,7 +139,10 @@ export function HabitModal() {
   const save = () => {
     if (!title.trim()) return setErr('กรุณาตั้งชื่อนิสัย');
     const all = days.length === 0 || days.length === 7;
-    dispatch({ type: 'upsertHabit', h: { id: habitDraft?.id ?? uid('h'), title: title.trim(), emoji, area, days: all ? undefined : [...days].sort() } });
+    dispatch({
+      type: 'upsertHabit',
+      h: { id: habitDraft?.id ?? uid('h'), title: title.trim(), emoji, area, days: all ? undefined : [...days].sort(), created: habitDraft?.created ?? iso(new Date()) },
+    });
     toast(editing ? 'บันทึกการแก้ไขแล้ว' : 'เพิ่มนิสัยแล้ว');
     closeHabit();
   };

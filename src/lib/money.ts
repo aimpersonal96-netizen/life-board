@@ -30,7 +30,7 @@ export const MONEY_CATS: MoneyCat[] = [
 ];
 
 const FALLBACK: Record<MoneyKind, string> = { out: 'other', in: 'in_other' };
-/** คำที่ชัดเจนว่าเป็นรายรับ แม้ไม่ได้พิมพ์ + นำหน้า */
+/** ข้อความที่ขึ้นต้นด้วยคำเหล่านี้นับเป็นรายรับ แม้ไม่ได้พิมพ์ + นำหน้า (เช่น "ร้านขายยา" ยังเป็นรายจ่าย) */
 const INCOME_HINTS = ['เงินเดือน', 'salary', 'ขาย', 'ค่าสอน', 'โบนัส', 'ได้เงิน', 'คืนเงิน', 'ดอกเบี้ย', 'ปันผล', 'ถูกหวย'];
 
 export const catOf = (id: string): MoneyCat => MONEY_CATS.find((c) => c.id === id) ?? MONEY_CATS.find((c) => c.id === 'other')!;
@@ -66,12 +66,13 @@ export function parseQuick(input: string): { kind: MoneyKind; amount: number; no
     kind = 'in';
     s = s.slice(1).trim();
   }
-  const m = s.match(/(\d[\d,]*(?:\.\d+)?)\s*(?:บาท|฿|บ\.?)?/);
+  // ใช้ตัวเลขชุดสุดท้ายเป็นจำนวนเงิน เพราะรายละเอียดอาจมีตัวเลขด้วย เช่น "ข้าว 2 จาน 120"
+  const m = [...s.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(?:บาท|฿|บ\.?)?/g)].at(-1);
   if (!m) return null;
   const amount = Number(m[1].replace(/,/g, ''));
   if (!(amount > 0)) return null;
   const note = (s.slice(0, m.index) + ' ' + s.slice(m.index! + m[0].length)).replace(/\s+/g, ' ').trim();
-  if (kind === 'out' && INCOME_HINTS.some((w) => note.toLowerCase().includes(w))) kind = 'in';
+  if (kind === 'out' && INCOME_HINTS.some((w) => note.toLowerCase().startsWith(w))) kind = 'in';
   return { kind, amount, note, category: guessCategory(note, kind) };
 }
 

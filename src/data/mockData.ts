@@ -124,9 +124,9 @@ export function buildSample(today: Date = new Date()): AppData {
   ];
 
   const habits: Habit[] = [
-    { id: id('h'), title: 'ดื่มน้ำ 8 แก้ว', emoji: '💧', area: 'health' },
-    { id: id('h'), title: 'ออกกำลังกาย 30 นาที', emoji: '🏃', area: 'health', days: [1, 3, 5, 6] },
-    { id: id('h'), title: 'อ่านหนังสือ 20 นาที', emoji: '📖', area: 'growth' },
+    { id: id('h'), title: 'ดื่มน้ำ 8 แก้ว', emoji: '💧', area: 'health', created: at(-40) },
+    { id: id('h'), title: 'ออกกำลังกาย 30 นาที', emoji: '🏃', area: 'health', days: [1, 3, 5, 6], created: at(-40) },
+    { id: id('h'), title: 'อ่านหนังสือ 20 นาที', emoji: '📖', area: 'growth', created: at(-40) },
   ];
   const habitLog: Record<string, boolean> = {};
   for (let k = -40; k < 0; k++) {
